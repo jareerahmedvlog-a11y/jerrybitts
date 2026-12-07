@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Used by prisma migrate against Neon/Vercel (non-pooled). Falls back to DATABASE_URL when unset.
+  directUrl = env("DIRECT_URL")
+}
+
+enum AdminRole {
+  OWNER
+  STAFF
+}
+
+enum DealType {
+  BUNDLE
+  BOGO
+}
+
+enum OrderStatus {
+  NEW
+  ACCEPTED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+}
+
+enum FulfillmentType {
+  DELIVERY
+  TAKEAWAY
+}
+
+enum OrderItemKind {
+  PRODUCT
+  DEAL
+}
+
+enum BuiltinModel {
+  NONE
+  BURGER
+  ROLL
+  PIZZA
+  TIKKA
+}
+
+enum MediaKind {
+  IMAGE
+  MODEL
+}
+
+model AdminUser {
+  id             String               @id @default(cuid())
+  email          String               @unique
+  name           String
+  passwordHash   String
+  role           AdminRole            @default(OWNER)
+  active         Boolean              @default(true)
+  sessionVersion Int                  @default(1)
+  lastLoginAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  statusChanges  OrderStatusHistory[]
+}
+
+model Category {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  tagline      String?
+  description  String?
+  builtinModel BuiltinModel @default(NONE)
+  sortOrder    Int          @default(0)
+  active       Boolean      @default(true)
+  products     Product[]
+  deals        Deal[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Product {
+  id               String          @id @default(cuid())
+  name             String
+  slug             String          @unique
+  description      String?
+  categoryId       String
+  category         Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  /// Regular price in PKR. Null means the item is only sold inside deals.
+  price            Int?
+  promoPrice       Int?
+  promoActive      Boolean         @default(false)
+  promoLabel       String?
+  promoStartsAt    DateTime?
+  promoEndsAt      DateTime?
+  badge            String?
+  dealNote         String?
+  ingredients      String[]        @default([])
+  imageUrl         String?
+  modelUrl         String?
+  model3dEnabled   Boolean         @default(true)
+  animationEnabled Boolean         @default(true)
+  builtinModel     BuiltinModel    @default(NONE)
+  available        Boolean         @default(true)
+  active           Boolean         @default(true)
+  featured         Boolean         @default(false)
+  sortOrder        Int             @default(0)
+  /// Internal note for the owner (never shown to customers).
+  adminNote        String?
+  options          ProductOption[]
+  dealItems        DealItem[]
+  orderItems       OrderItem[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([categoryId])
+}
+
+model ProductOption {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  price       Int
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model Deal {
+  id           String      @id @default(cuid())
+  type         DealType    @default(BUNDLE)
+  title        String
+  slug         String      @unique
+  description  String?
+  badge        String?
+  /// Fixed bundle price in PKR (BUNDLE deals). BOGO deals charge the product price.
+  price        Int?
+  imageUrl     String?
+  categoryId   String?
+  category     Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  buyQuantity  Int         @default(1)
+  freeQuantity Int         @default(1)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  active       Boolean     @default(true)
+  featured     Boolean     @default(false)
+  sortOrder    Int         @default(0)
+  adminNote    String?
+  items        DealItem[]
+  orderItems   OrderItem[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model DealItem {
+  id        String  @id @default(cuid())
+  dealId    String
+  deal      Deal    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity  Int     @default(1)
+
+  @@unique([dealId, productId])
+}
+
+model Branch {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  address           String
+  area              String?
+  city              String   @default("Karachi")
+  phone             String?
+  whatsapp          String?
+  hours             String?
+  hoursVerified     Boolean  @default(false)
+  mapUrl            String?
+  active            Boolean  @default(true)
+  acceptingOrders   Boolean  @default(true)
+  deliveryAvailable Boolean  @default(true)
+  takeawayAvailable Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  adminNote         String?
+  orders            Order[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  phone       String   @unique
+  name        String
+  lastAddress String?
+  orderCount  Int      @default(0)
+  orders      Order[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Order {
+  id             String               @id @default(cuid())
+  seq            Int                  @unique @default(autoincrement())
+  orderNumber    String               @unique
+  publicToken    String               @unique
+  customerId     String?
+  customer       Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName   String
+  phone          String
+  branchId       String?
+  branch         Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  branchName     String
+  fulfillment    FulfillmentType
+  address        String?
+  instructions   String?
+  subtotal       Int
+  deliveryFee    Int
+  discount       Int                  @default(0)
+  total          Int
+  status         OrderStatus          @default(NEW)
+  idempotencyKey String               @unique
+  clientIpHash   String?
+  userAgent      String?
+  acknowledgedAt DateTime?
+  items          OrderItem[]
+  history        OrderStatusHistory[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([phone])
+  @@index([branchId])
+}
+
+model OrderItem {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind         OrderItemKind
+  productId    String?
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  dealId       String?
+  deal         Deal?         @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  optionId     String?
+  name         String
+  optionName   String?
+  unitPrice    Int
+  quantity     Int
+  freeQuantity Int           @default(0)
+  lineTotal    Int
+  promoLabel   String?
+  components   Json?
+
+  @@index([orderId])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  adminId   String?
+  admin     AdminUser?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+}
+
+model Media {
+  id           String    @id @default(cuid())
+  kind         MediaKind
+  url          String    @unique
+  storageKey   String
+  originalName String
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  createdAt    DateTime  @default(now())
+}
+
+model SiteSettings {
+  id                    Int      @id @default(1)
+  siteName              String   @default("Jerry Bites Express")
+  tagline               String   @default("TASTE THE WORLD IN EVERY BITE")
+  logoUrl               String   @default("/brand/jerry-bites-logo.png")
+  heroHeading           String   @default("Giant rolls. Real fire. Built in front of you.")
+  heroDescription       String   @default("Watch your food come together layer by layer, then order it in a few taps.")
+  contactPhone          String?
+  whatsappNumber        String?
+  email                 String?
+  facebookUrl           String?
+  instagramUrl          String?
+  tiktokUrl             String?
+  youtubeUrl            String?
+  promoBannerActive     Boolean  @default(false)
+  promoBannerText       String?
+  promoBannerLink       String?
+  mode3dEnabled         Boolean  @default(true)
+  modeNormalEnabled     Boolean  @default(true)
+  footerText            String?
+  operatingHours        String?
+  acceptingOrders       Boolean  @default(true)
+  deliveryEnabled       Boolean  @default(true)
+  takeawayEnabled       Boolean  @default(true)
+  deliveryFee           Int      @default(0)
+  freeDeliveryMinimum   Int?
+  minimumOrderAmount    Int      @default(0)
+  deliveryNote          String?
+  orderSoundEnabled     Boolean  @default(true)
+  whatsappNotifyEnabled Boolean  @default(false)
+  whatsappNotifyNumber  String?
+  burgerProductId       String?
+  rollProductId         String?
+  updatedAt             DateTime @updatedAt
+}
