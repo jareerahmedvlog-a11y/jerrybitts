@@ -82,11 +82,14 @@ export const orderSchema = z
   });
 
 function normalizeOrderNumber(raw: string): string | null {
-  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const withPrefix = cleaned.startsWith("JB") ? cleaned : `JB${cleaned}`;
-  const m = withPrefix.match(/^JB(\d{6})(\d{1,6})$/);
-  if (!m) return null;
-  return `JB-${m[1]}-${m[2].padStart(4, "0")}`;
+  // Never invent "JB-" from a bare phone number — only accept real order-code shapes.
+  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  let m = cleaned.match(/^JB-?(\d{6})-?(\d{1,6})$/);
+  if (m) return `JB-${m[1]}-${m[2].padStart(4, "0")}`;
+  // Allow "261207-0001" (hyphen required) without the JB prefix.
+  m = cleaned.match(/^(\d{6})-(\d{1,6})$/);
+  if (m) return `JB-${m[1]}-${m[2].padStart(4, "0")}`;
+  return null;
 }
 
 /** Find an order again with the order number OR the mobile used at checkout. */
@@ -100,8 +103,10 @@ export const orderLookupSchema = z
   })
   .transform((v, ctx) => {
     const raw = v.query.replace(/\s+/g, " ").trim();
-    const orderNumber = normalizeOrderNumber(raw);
-    const phone = orderNumber ? null : normalizePakistaniMobile(raw);
+    // Prefer phone when the input is a valid mobile — phones like 0300… were
+    // previously misread as fake order numbers (JB-0300…).
+    const phone = normalizePakistaniMobile(raw);
+    const orderNumber = phone ? null : normalizeOrderNumber(raw);
     if (!orderNumber && !phone) {
       ctx.addIssue({
         code: "custom",
