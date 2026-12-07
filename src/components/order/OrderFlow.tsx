@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FoodImage } from "@/components/menu/FoodImage";
 import { ArrowLeftIcon, CheckIcon, ClocheIcon, MinusIcon, PlusIcon, StoreIcon, TruckIcon } from "@/components/ui/icons";
 import { formatPKR, normalizePakistaniMobile } from "@/lib/format";
+import { rememberLastOrder } from "@/lib/last-order";
 import { MAX_LINE_QUANTITY } from "@/lib/pricing";
 import type { Fulfillment, Quote } from "@/lib/types";
 import { useExperience } from "@/state/experience";
@@ -172,6 +173,7 @@ export function OrderFlow() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        if (data?.token && data?.orderNumber) rememberLastOrder(data.token, data.orderNumber);
         sel.clear();
         try {
           sessionStorage.removeItem(ORDER_KEY);
@@ -217,9 +219,14 @@ export function OrderFlow() {
         </span>
         <h1 className="display text-5xl">Your selection is empty</h1>
         <p className={muted}>Tap “I need this” on anything that looks good, then come back here to complete your order.</p>
-        <Link href="/menu" className="btn-primary">
-          Explore the menu
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href="/menu" className="btn-primary">
+            Explore the menu
+          </Link>
+          <Link href="/order/track" className="btn-ghost">
+            Find my order
+          </Link>
+        </div>
       </div>
     );
   }

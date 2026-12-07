@@ -81,6 +81,38 @@ export const orderSchema = z
     }
   });
 
+function normalizeOrderNumber(raw: string): string | null {
+  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const withPrefix = cleaned.startsWith("JB") ? cleaned : `JB${cleaned}`;
+  const m = withPrefix.match(/^JB(\d{6})(\d{1,6})$/);
+  if (!m) return null;
+  return `JB-${m[1]}-${m[2].padStart(4, "0")}`;
+}
+
+/** Find an order again with the order number OR the mobile used at checkout. */
+export const orderLookupSchema = z
+  .object({
+    query: z
+      .string()
+      .trim()
+      .min(3, "Enter your order number or mobile number.")
+      .max(40, "That looks too long."),
+  })
+  .transform((v, ctx) => {
+    const raw = v.query.replace(/\s+/g, " ").trim();
+    const orderNumber = normalizeOrderNumber(raw);
+    const phone = orderNumber ? null : normalizePakistaniMobile(raw);
+    if (!orderNumber && !phone) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["query"],
+        message: "Enter an order number (e.g. JB-261207-0001) or a Pakistani mobile number.",
+      });
+      return z.NEVER;
+    }
+    return { query: raw, orderNumber, phone };
+  });
+
 // ---------- Admin ----------
 
 export const loginSchema = z.object({

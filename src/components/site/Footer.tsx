@@ -63,6 +63,11 @@ export function Footer() {
                 Complete my order
               </Link>
             </li>
+            <li>
+              <Link href="/order/track" className="text-cream/75 transition hover:text-white">
+                Find my order
+              </Link>
+            </li>
           </ul>
         </div>
         <div>

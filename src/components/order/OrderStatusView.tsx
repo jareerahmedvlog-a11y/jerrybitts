@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckIcon, PhoneIcon } from "@/components/ui/icons";
 import { displayPhone, formatDateTime, formatPKR, STATUS_CUSTOMER_LABEL, telLink } from "@/lib/format";
+import { rememberLastOrder } from "@/lib/last-order";
 import type { OrderStatus } from "@/lib/types";
 import { useExperience } from "@/state/experience";
 
@@ -34,6 +35,10 @@ export function OrderStatusView({ token, initial }: { token: string; initial: Pu
   const [order, setOrder] = useState(initial);
   const { mode } = useExperience();
   const dark = mode === "3d";
+
+  useEffect(() => {
+    rememberLastOrder(token, order.orderNumber);
+  }, [token, order.orderNumber]);
 
   useEffect(() => {
     if (order.status === "COMPLETED" || order.status === "CANCELLED") return;
@@ -126,11 +131,17 @@ export function OrderStatusView({ token, initial }: { token: string; initial: Pu
             <PhoneIcon size={16} /> Call {displayPhone(order.branchPhone)}
           </a>
         )}
+        <Link href="/order/track" className="btn-ghost">
+          Find an order later
+        </Link>
         <Link href="/menu" className="btn-primary">
           Order something else
         </Link>
       </div>
-      <p className={`text-xs ${muted}`}>Keep this page or your order number handy if you need to contact the branch.</p>
+      <p className={`max-w-md text-xs ${muted}`}>
+        Save your order number <strong className="text-brand-red">{order.orderNumber}</strong> or the mobile you used.
+        You can find this order again anytime at <Link href="/order/track" className="underline underline-offset-2">Find your order</Link>.
+      </p>
     </div>
   );
 }

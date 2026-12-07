@@ -17,6 +17,7 @@ export const NAV_LINKS = [
   { href: "/deals", label: "Special Deals" },
   { href: "/our-food", label: "Our Food" },
   { href: "/branches", label: "Our Branches" },
+  { href: "/order/track", label: "Find Order" },
   { href: "/contact", label: "Contact" },
 ];
 
