@@ -74,6 +74,7 @@ const food = [
   { file: "food-spread.jpg", name: "pizza", width: 900, extract: { left: 250, top: 0, width: 430, height: 350 } },
   { file: "food-spread.jpg", name: "chicken-roll", width: 700, extract: { left: 0, top: 195, width: 330, height: 342 } },
   { file: "food-spread.jpg", name: "burger", width: 600, extract: { left: 540, top: 330, width: 270, height: 207 } },
+  { file: "arabic-steak.jpg", name: "arabic-steak", width: 1400 },
 ];
 for (const f of food) {
   let img = sharp(src(f.file));

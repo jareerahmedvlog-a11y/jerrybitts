@@ -136,8 +136,12 @@ export function CategoryStage({ block, index }: { block: CategoryBlock; index: n
   const { productById } = useSiteData();
   const { capability } = useExperience();
   const { keyFor, quantityOf } = useSelection();
+  // 3D stages only list products that actually have a 3D presentation.
+  // Photo-only items (e.g. Arabic Steak) stay in Normal mode.
   const items: StageItem[] = [
-    ...block.products.map((p) => ({ id: `p-${p.id}`, type: "product" as const, product: p })),
+    ...block.products
+      .filter((p) => p.modelUrl != null || p.builtinModel !== "NONE")
+      .map((p) => ({ id: `p-${p.id}`, type: "product" as const, product: p })),
     ...block.deals.map((d) => ({ id: `d-${d.id}`, type: "deal" as const, deal: d })),
   ];
   const [activeId, setActiveId] = useState(items[0]?.id);
